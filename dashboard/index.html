@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hospital Operations & Patient Outcomes Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card-bg: #ffffff;
+    --navy: #1f3a5f;
+    --accent: #2e86ab;
+    --accent2: #e67e22;
+    --text: #22303f;
+    --muted: #6b7a8f;
+    --border: #e3e8ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 20px 32px;
+  }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header p { margin: 4px 0 0; font-size: 13px; color: #c9d6e5; }
+
+  .container { padding: 24px 32px 48px; max-width: 1300px; margin: 0 auto; }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    border-top: 4px solid var(--accent);
+  }
+  .kpi-card.alt { border-top-color: var(--accent2); }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi-value { font-size: 28px; font-weight: 700; margin-top: 6px; color: var(--navy); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .card h3 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--navy);
+    font-weight: 600;
+  }
+  .full { grid-column: 1 / -1; }
+  canvas { max-height: 260px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+
+  footer { text-align: center; padding: 20px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Hospital Operations &amp; Patient Outcomes Analytics</h1>
+  <p>Synthetic dataset (2024–2025) &middot; SQL + Python data pipeline &middot; 3,992 admissions</p>
+</header>
+
+<div class="container">
+
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Admissions</div>
+      <div class="kpi-value" id="kpi-total">--</div>
+    </div>
+    <div class="kpi-card alt">
+      <div class="kpi-label">Avg. Length of Stay</div>
+      <div class="kpi-value" id="kpi-los">--</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">30-Day Readmission Rate</div>
+      <div class="kpi-value" id="kpi-readmit">--</div>
+    </div>
+    <div class="kpi-card alt">
+      <div class="kpi-label">Total Charges</div>
+      <div class="kpi-value" id="kpi-charges">--</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card full">
+      <h3>Monthly Patient Volume</h3>
+      <canvas id="volumeChart"></canvas>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>30-Day Readmission Rate by Department</h3>
+      <canvas id="readmitChart"></canvas>
+    </div>
+    <div class="card">
+      <h3>Average Length of Stay by Department (days)</h3>
+      <canvas id="losChart"></canvas>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Charges by Insurance Type</h3>
+      <canvas id="insuranceChart"></canvas>
+    </div>
+    <div class="card">
+      <h3>Top Diagnoses by Avg. Length of Stay</h3>
+      <table id="diagnosisTable">
+        <thead>
+          <tr><th>Diagnosis</th><th>Dept.</th><th>Cases</th><th>Avg LOS</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Hospital Operations &amp; Patient Outcomes Analytics Dashboard — Built with SQL, Python (pandas), and Chart.js &middot; Synthetic data for portfolio purposes
+</footer>
+
+<script>
+const data = {"kpi_summary": {"total_admissions": 3992, "avg_los": 3.55, "overall_readmission_rate": 14.9, "total_charges": 44892622.77}, "monthly_volume": [{"admission_month": "2024-01", "patient_volume": 175}, {"admission_month": "2024-02", "patient_volume": 156}, {"admission_month": "2024-03", "patient_volume": 179}, {"admission_month": "2024-04", "patient_volume": 182}, {"admission_month": "2024-05", "patient_volume": 185}, {"admission_month": "2024-06", "patient_volume": 182}, {"admission_month": "2024-07", "patient_volume": 172}, {"admission_month": "2024-08", "patient_volume": 167}, {"admission_month": "2024-09", "patient_volume": 159}, {"admission_month": "2024-10", "patient_volume": 171}, {"admission_month": "2024-11", "patient_volume": 152}, {"admission_month": "2024-12", "patient_volume": 169}, {"admission_month": "2025-01", "patient_volume": 173}, {"admission_month": "2025-02", "patient_volume": 151}, {"admission_month": "2025-03", "patient_volume": 156}, {"admission_month": "2025-04", "patient_volume": 172}, {"admission_month": "2025-05", "patient_volume": 154}, {"admission_month": "2025-06", "patient_volume": 151}, {"admission_month": "2025-07", "patient_volume": 176}, {"admission_month": "2025-08", "patient_volume": 161}, {"admission_month": "2025-09", "patient_volume": 161}, {"admission_month": "2025-10", "patient_volume": 179}, {"admission_month": "2025-11", "patient_volume": 150}, {"admission_month": "2025-12", "patient_volume": 159}], "readmission_by_dept": [{"department": "Cardiology", "total_admissions": 587, "readmissions": 105, "readmission_rate_pct": 17.89}, {"department": "Oncology", "total_admissions": 354, "readmissions": 61, "readmission_rate_pct": 17.23}, {"department": "Emergency", "total_admissions": 607, "readmissions": 102, "readmission_rate_pct": 16.8}, {"department": "Internal Medicine", "total_admissions": 412, "readmissions": 62, "readmission_rate_pct": 15.05}, {"department": "Orthopedics", "total_admissions": 535, "readmissions": 74, "readmission_rate_pct": 13.83}, {"department": "Neurology", "total_admissions": 395, "readmissions": 54, "readmission_rate_pct": 13.67}, {"department": "General Surgery", "total_admissions": 686, "readmissions": 90, "readmission_rate_pct": 13.12}, {"department": "Pediatrics", "total_admissions": 416, "readmissions": 47, "readmission_rate_pct": 11.3}], "los_by_dept": [{"department": "Oncology", "avg_los_days": 5.53}, {"department": "Cardiology", "avg_los_days": 4.88}, {"department": "Neurology", "avg_los_days": 4.26}, {"department": "Internal Medicine", "avg_los_days": 3.95}, {"department": "Orthopedics", "avg_los_days": 3.68}, {"department": "General Surgery", "avg_los_days": 3.0}, {"department": "Pediatrics", "avg_los_days": 2.5}, {"department": "Emergency", "avg_los_days": 1.57}], "charges_by_insurance": [{"insurance_type": "Private", "admissions": 1521, "total_charges": 16869124.72, "avg_charge_per_admission": 11090.81}, {"insurance_type": "Medicare", "admissions": 1395, "total_charges": 15581182.36, "avg_charge_per_admission": 11169.31}, {"insurance_type": "Medicaid", "admissions": 788, "total_charges": 9183451.66, "avg_charge_per_admission": 11654.13}, {"insurance_type": "Self-Pay", "admissions": 263, "total_charges": 2902567.22, "avg_charge_per_admission": 11036.38}, {"insurance_type": "Unknown", "admissions": 25, "total_charges": 356296.81, "avg_charge_per_admission": 14251.87}], "top_diagnoses": [{"diagnosis": "Radiation Treatment", "department": "Oncology", "cases": 128, "avg_los": 5.88}, {"diagnosis": "Chemotherapy", "department": "Oncology", "cases": 120, "avg_los": 5.45}, {"diagnosis": "Tumor Resection", "department": "Oncology", "cases": 106, "avg_los": 5.22}, {"diagnosis": "Heart Failure", "department": "Cardiology", "cases": 183, "avg_los": 5.07}, {"diagnosis": "Coronary Artery Disease", "department": "Cardiology", "cases": 190, "avg_los": 4.83}, {"diagnosis": "Atrial Fibrillation", "department": "Cardiology", "cases": 214, "avg_los": 4.77}, {"diagnosis": "Seizure Disorder", "department": "Neurology", "cases": 130, "avg_los": 4.47}, {"diagnosis": "Migraine", "department": "Neurology", "cases": 132, "avg_los": 4.17}, {"diagnosis": "Stroke", "department": "Neurology", "cases": 133, "avg_los": 4.14}, {"diagnosis": "Spinal Surgery", "department": "Orthopedics", "cases": 168, "avg_los": 4.12}]};
+
+// KPI cards
+document.getElementById('kpi-total').textContent = data.kpi_summary.total_admissions.toLocaleString();
+document.getElementById('kpi-los').textContent = data.kpi_summary.avg_los + ' days';
+document.getElementById('kpi-readmit').textContent = data.kpi_summary.overall_readmission_rate + '%';
+document.getElementById('kpi-charges').textContent = '$' + (data.kpi_summary.total_charges/1e6).toFixed(2) + 'M';
+
+const navy = '#1f3a5f', accent = '#2e86ab', accent2 = '#e67e22';
+const palette = ['#2e86ab','#1f3a5f','#e67e22','#5fa8d3','#8fb996','#c1666b','#a37eba','#d4a373'];
+
+// Monthly volume line chart
+new Chart(document.getElementById('volumeChart'), {
+  type: 'line',
+  data: {
+    labels: data.monthly_volume.map(d => d.admission_month),
+    datasets: [{
+      label: 'Patient Volume',
+      data: data.monthly_volume.map(d => d.patient_volume),
+      borderColor: accent,
+      backgroundColor: 'rgba(46,134,171,0.12)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: false } }
+  }
+});
+
+// Readmission by department (bar)
+new Chart(document.getElementById('readmitChart'), {
+  type: 'bar',
+  data: {
+    labels: data.readmission_by_dept.map(d => d.department),
+    datasets: [{
+      label: 'Readmission Rate (%)',
+      data: data.readmission_by_dept.map(d => d.readmission_rate_pct),
+      backgroundColor: palette
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: { legend: { display: false } }
+  }
+});
+
+// LOS by department
+new Chart(document.getElementById('losChart'), {
+  type: 'bar',
+  data: {
+    labels: data.los_by_dept.map(d => d.department),
+    datasets: [{
+      label: 'Avg LOS (days)',
+      data: data.los_by_dept.map(d => d.avg_los_days),
+      backgroundColor: accent2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } }
+  }
+});
+
+// Charges by insurance (doughnut)
+new Chart(document.getElementById('insuranceChart'), {
+  type: 'doughnut',
+  data: {
+    labels: data.charges_by_insurance.map(d => d.insurance_type),
+    datasets: [{
+      data: data.charges_by_insurance.map(d => d.total_charges),
+      backgroundColor: palette
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } }
+  }
+});
+
+// Top diagnoses table
+const tbody = document.querySelector('#diagnosisTable tbody');
+data.top_diagnoses.forEach(d => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${d.diagnosis}</td><td>${d.department}</td><td>${d.cases}</td><td>${d.avg_los}</td>`;
+  tbody.appendChild(tr);
+});
+</script>
+
+</body>
+</html>
